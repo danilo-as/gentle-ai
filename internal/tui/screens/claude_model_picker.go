@@ -79,15 +79,49 @@ type ClaudeModelPickerState struct {
 	// InCustomMode is true when the user has selected ClaudePresetCustom
 	// and is navigating the per-phase list.
 	InCustomMode bool
+
+	// detectedPreset is the preset reverse-mapped from the saved assignments at
+	// construction time. Used to render the "Current: <preset>" indicator.
+	detectedPreset ClaudeModelPreset
 }
 
-// NewClaudeModelPickerState returns the initial picker state: balanced preset selected.
-func NewClaudeModelPickerState() ClaudeModelPickerState {
-	return ClaudeModelPickerState{
-		Preset:            ClaudePresetBalanced,
-		CustomAssignments: model.ClaudeModelPresetBalanced(),
-		InCustomMode:      false,
+// NewClaudeModelPickerState returns the picker state pre-populated from saved assignments.
+// When saved is nil or empty the balanced preset is selected.
+// For a named preset the CustomAssignments mirror the preset constructor (authoritative).
+// For a custom map missing or unknown phase aliases are filled from the balanced preset.
+func NewClaudeModelPickerState(saved map[string]model.ClaudeModelAlias) ClaudeModelPickerState {
+	detected := model.DetectClaudePreset(saved)
+	preset := ClaudeModelPreset(detected)
+
+	var assignments map[string]model.ClaudeModelAlias
+	if constructor, ok := presetConstructors[preset]; ok {
+		assignments = constructor()
+	} else {
+		assignments = normalizeCustomAssignments(saved)
 	}
+
+	return ClaudeModelPickerState{
+		Preset:            preset,
+		CustomAssignments: assignments,
+		InCustomMode:      false,
+		detectedPreset:    preset,
+	}
+}
+
+// normalizeCustomAssignments builds a complete phase→alias map from a saved custom map.
+// For each phase in claudePhases: use the saved alias if valid, else fall back to balanced.
+// Keys not in claudePhases are dropped.
+func normalizeCustomAssignments(saved map[string]model.ClaudeModelAlias) map[string]model.ClaudeModelAlias {
+	balanced := model.ClaudeModelPresetBalanced()
+	result := make(map[string]model.ClaudeModelAlias, len(claudePhases))
+	for _, phase := range claudePhases {
+		alias := saved[phase]
+		if !alias.Valid() {
+			alias = balanced[phase]
+		}
+		result[phase] = alias
+	}
+	return result
 }
 
 // presetConstructors maps preset IDs to their constructor functions.
