@@ -68,6 +68,48 @@ func ClaudeModelPresetPerformance() map[string]ClaudeModelAlias {
 	}
 }
 
+// ClaudeModelPreset represents a named preset for Claude model assignments.
+type ClaudeModelPreset string
+
+const (
+	ClaudePresetBalanced    ClaudeModelPreset = "balanced"
+	ClaudePresetPerformance ClaudeModelPreset = "performance"
+	ClaudePresetEconomy     ClaudeModelPreset = "economy"
+	ClaudePresetCustom      ClaudeModelPreset = "custom"
+)
+
+// DetectClaudePreset reverse-maps a saved assignment map to a named preset.
+// Returns ClaudePresetBalanced when saved is nil or empty.
+// Returns the matching preset when saved is an exact key+value match.
+// Returns ClaudePresetCustom otherwise.
+func DetectClaudePreset(saved map[string]ClaudeModelAlias) ClaudeModelPreset {
+	if len(saved) == 0 {
+		return ClaudePresetBalanced
+	}
+	for preset, constructor := range map[ClaudeModelPreset]func() map[string]ClaudeModelAlias{
+		ClaudePresetBalanced:    ClaudeModelPresetBalanced,
+		ClaudePresetPerformance: ClaudeModelPresetPerformance,
+		ClaudePresetEconomy:     ClaudeModelPresetEconomy,
+	} {
+		if mapsEqual(saved, constructor()) {
+			return preset
+		}
+	}
+	return ClaudePresetCustom
+}
+
+func mapsEqual(a, b map[string]ClaudeModelAlias) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k, v := range a {
+		if b[k] != v {
+			return false
+		}
+	}
+	return true
+}
+
 // ClaudeModelPresetEconomy returns a model assignment table optimised for cost.
 // Every phase uses sonnet except archive, which uses haiku.
 func ClaudeModelPresetEconomy() map[string]ClaudeModelAlias {
