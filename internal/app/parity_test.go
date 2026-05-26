@@ -15,6 +15,8 @@ import (
 )
 
 func TestInstallDefaultsMatchTUIModelDefaults(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", t.TempDir())
 	detection := system.DetectionResult{
 		Configs: []system.ConfigState{
 			{Agent: "claude-code", Exists: true, IsDirectory: true},
@@ -39,6 +41,8 @@ func TestInstallDefaultsMatchTUIModelDefaults(t *testing.T) {
 }
 
 func TestInstallPlannerParityWithTUISelection(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", t.TempDir())
 	detection := system.DetectionResult{}
 	model := tui.NewModel(detection, "dev")
 
