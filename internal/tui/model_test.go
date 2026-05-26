@@ -15,6 +15,7 @@ import (
 	"github.com/gentleman-programming/gentle-ai/internal/opencode"
 	"github.com/gentleman-programming/gentle-ai/internal/pipeline"
 	"github.com/gentleman-programming/gentle-ai/internal/planner"
+	"github.com/gentleman-programming/gentle-ai/internal/state"
 	"github.com/gentleman-programming/gentle-ai/internal/system"
 	"github.com/gentleman-programming/gentle-ai/internal/tui/screens"
 	"github.com/gentleman-programming/gentle-ai/internal/update"
@@ -707,6 +708,8 @@ func TestShouldShowClaudeModelPickerScreen(t *testing.T) {
 }
 
 func TestPresetFlowShowsClaudeModelPickerBeforeDependencyTree(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", t.TempDir())
 	m := NewModel(system.DetectionResult{}, "dev")
 	m.Screen = ScreenPreset
 	m.Selection.Agents = []model.AgentID{model.AgentClaudeCode}
@@ -729,7 +732,7 @@ func TestClaudeModelPickerBalancedSelectionStoresAssignments(t *testing.T) {
 	m.Screen = ScreenClaudeModelPicker
 	m.Selection.Agents = []model.AgentID{model.AgentClaudeCode}
 	m.Selection.Components = []model.ComponentID{model.ComponentEngram, model.ComponentSDD}
-	m.ClaudeModelPicker = screens.NewClaudeModelPickerState()
+	m.ClaudeModelPicker = screens.NewClaudeModelPickerState(nil)
 
 	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	state := updated.(Model)
@@ -1844,7 +1847,7 @@ func TestModelConfig_ClaudePickerBackReturnsToModelConfig(t *testing.T) {
 	m := NewModel(system.DetectionResult{}, "dev")
 	m.Screen = ScreenClaudeModelPicker
 	m.ModelConfigMode = true
-	m.ClaudeModelPicker = screens.NewClaudeModelPickerState()
+	m.ClaudeModelPicker = screens.NewClaudeModelPickerState(nil)
 
 	updated, _ := m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	state := updated.(Model)
@@ -2629,7 +2632,7 @@ func TestModelConfig_EscFromPickersReturnsToModelConfig(t *testing.T) {
 			screen: ScreenClaudeModelPicker,
 			setup: func(m *Model) {
 				m.ModelConfigMode = true
-				m.ClaudeModelPicker = screens.NewClaudeModelPickerState()
+				m.ClaudeModelPicker = screens.NewClaudeModelPickerState(nil)
 			},
 		},
 		{
@@ -2946,7 +2949,7 @@ func TestStrictTDDScreenAppearsForClaudeCodeAgent(t *testing.T) {
 	m.Selection.Preset = model.PresetFullGentleman // non-custom
 	m.Selection.Agents = []model.AgentID{model.AgentClaudeCode}
 	m.Selection.Components = []model.ComponentID{model.ComponentEngram, model.ComponentSDD}
-	m.ClaudeModelPicker = screens.NewClaudeModelPickerState()
+	m.ClaudeModelPicker = screens.NewClaudeModelPickerState(nil)
 
 	// Simulate HandleClaudeModelPickerNav returning updated assignments (non-nil)
 	// by pressing Enter on the "Continue" option (cursor == 0, not last option).
@@ -3342,7 +3345,7 @@ func TestClaudeModelPickerCustomModeEscResetsCursor(t *testing.T) {
 	m := NewModel(system.DetectionResult{}, "dev")
 	m.Screen = ScreenClaudeModelPicker
 	// Set custom mode active with cursor at some non-zero position (e.g. 7).
-	m.ClaudeModelPicker = screens.NewClaudeModelPickerState()
+	m.ClaudeModelPicker = screens.NewClaudeModelPickerState(nil)
 	m.ClaudeModelPicker.InCustomMode = true
 	m.Cursor = 7 // simulate user navigated down in custom phase list
 
@@ -3367,7 +3370,7 @@ func TestClaudeModelPickerCustomModeEscResetsCursor(t *testing.T) {
 func TestClaudeModelPickerBackRowExitCustomModeResetsCursor(t *testing.T) {
 	m := NewModel(system.DetectionResult{}, "dev")
 	m.Screen = ScreenClaudeModelPicker
-	m.ClaudeModelPicker = screens.NewClaudeModelPickerState()
+	m.ClaudeModelPicker = screens.NewClaudeModelPickerState(nil)
 	m.ClaudeModelPicker.InCustomMode = true
 	// Back row = len(claudePhases) + 1 = 10 + 1 = 11 (Confirm is +0, Back is +1).
 	// However cursor is controlled by m.Cursor (the global model cursor).
@@ -3804,5 +3807,91 @@ func TestPinErrClearedOnScreenReentry(t *testing.T) {
 	// PinErr must be cleared on re-entry.
 	if afterReturn.PinErr != nil {
 		t.Fatalf("PinErr should be nil after returning to ScreenBackups, got: %v", afterReturn.PinErr)
+	}
+}
+
+// --- T7: Boot-time Claude model assignments load from state.json ---
+
+func TestNewModel_LoadsClaudeModelAssignmentsFromStateJSON(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+
+	if err := state.Write(home, state.InstallState{
+		ClaudeModelAssignments: map[string]string{
+			"sdd-apply":  "opus",
+			"sdd-verify": "sonnet",
+		},
+	}); err != nil {
+		t.Fatalf("write state: %v", err)
+	}
+
+	m := NewModel(system.DetectionResult{}, "dev")
+
+	if m.Selection.ClaudeModelAssignments == nil {
+		t.Fatal("ClaudeModelAssignments is nil, want populated from state.json")
+	}
+	if got := m.Selection.ClaudeModelAssignments["sdd-apply"]; got != model.ClaudeModelOpus {
+		t.Fatalf("sdd-apply = %v, want opus", got)
+	}
+	if got := m.Selection.ClaudeModelAssignments["sdd-verify"]; got != model.ClaudeModelSonnet {
+		t.Fatalf("sdd-verify = %v, want sonnet", got)
+	}
+}
+
+func TestNewModel_MissingStateFile_NoError(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+
+	// No state file created — NewModel must not panic or set assignments.
+	m := NewModel(system.DetectionResult{}, "dev")
+
+	if m.Selection.ClaudeModelAssignments != nil {
+		t.Fatalf("ClaudeModelAssignments = %v, want nil for missing state file", m.Selection.ClaudeModelAssignments)
+	}
+}
+
+func TestNewModel_MalformedStateJSON_FallsBackToNil(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+
+	stateDir := filepath.Join(home, ".gentle-ai")
+	if err := os.MkdirAll(stateDir, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(stateDir, "state.json"), []byte("{invalid json"), 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+
+	m := NewModel(system.DetectionResult{}, "dev")
+
+	if m.Selection.ClaudeModelAssignments != nil {
+		t.Fatalf("ClaudeModelAssignments = %v, want nil for malformed state file", m.Selection.ClaudeModelAssignments)
+	}
+}
+
+func TestNewModel_UnknownAliasInStateJSON_Dropped(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+
+	if err := state.Write(home, state.InstallState{
+		ClaudeModelAssignments: map[string]string{
+			"sdd-apply": "gpt4", // unknown alias — must be dropped
+		},
+	}); err != nil {
+		t.Fatalf("write state: %v", err)
+	}
+
+	m := NewModel(system.DetectionResult{}, "dev")
+
+	// The map returned should be nil (convertClaudeAssignments drops unknowns;
+	// if all are dropped the result is nil).
+	if m.Selection.ClaudeModelAssignments != nil {
+		if _, ok := m.Selection.ClaudeModelAssignments["sdd-apply"]; ok {
+			t.Fatalf("sdd-apply with unknown alias should be dropped, got %v", m.Selection.ClaudeModelAssignments["sdd-apply"])
+		}
 	}
 }

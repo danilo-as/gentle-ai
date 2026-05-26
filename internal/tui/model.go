@@ -22,6 +22,7 @@ import (
 	"github.com/gentleman-programming/gentle-ai/internal/opencode"
 	"github.com/gentleman-programming/gentle-ai/internal/pipeline"
 	"github.com/gentleman-programming/gentle-ai/internal/planner"
+	"github.com/gentleman-programming/gentle-ai/internal/state"
 	"github.com/gentleman-programming/gentle-ai/internal/system"
 	"github.com/gentleman-programming/gentle-ai/internal/tui/screens"
 	"github.com/gentleman-programming/gentle-ai/internal/update"
@@ -475,6 +476,10 @@ func NewModel(detection system.DetectionResult, version string) Model {
 		Persona:    model.PersonaGentleman,
 		Preset:     model.PresetFullGentleman,
 		Components: components,
+	}
+
+	if s, err := state.Read(homeDir()); err == nil {
+		selection.ClaudeModelAssignments = convertClaudeAssignments(s.ClaudeModelAssignments)
 	}
 
 	return Model{
@@ -1441,7 +1446,7 @@ func (m Model) confirmSelection() (tea.Model, tea.Cmd) {
 		switch m.Cursor {
 		case 0: // Configure Claude models
 			m.ModelConfigMode = true
-			m.ClaudeModelPicker = screens.NewClaudeModelPickerState()
+			m.ClaudeModelPicker = screens.NewClaudeModelPickerState(m.Selection.ClaudeModelAssignments)
 			m.setScreen(ScreenClaudeModelPicker)
 		case 1: // Configure OpenCode models
 			m.ModelConfigMode = true
@@ -1510,7 +1515,7 @@ func (m Model) confirmSelection() (tea.Model, tea.Cmd) {
 			m.Selection.Preset = options[m.Cursor]
 			m.Selection.Components = componentsForPreset(options[m.Cursor])
 			if m.shouldShowClaudeModelPickerScreen() {
-				m.ClaudeModelPicker = screens.NewClaudeModelPickerState()
+				m.ClaudeModelPicker = screens.NewClaudeModelPickerState(m.Selection.ClaudeModelAssignments)
 				m.setScreen(ScreenClaudeModelPicker)
 				return m, nil
 			}
@@ -1774,7 +1779,7 @@ func (m Model) confirmSelection() (tea.Model, tea.Cmd) {
 				m.buildDependencyPlan()
 				// Show model picker screens if needed (components are now set).
 				if m.shouldShowClaudeModelPickerScreen() {
-					m.ClaudeModelPicker = screens.NewClaudeModelPickerState()
+					m.ClaudeModelPicker = screens.NewClaudeModelPickerState(m.Selection.ClaudeModelAssignments)
 					m.setScreen(ScreenClaudeModelPicker)
 					return m, nil
 				}
@@ -3555,6 +3560,26 @@ func (m Model) buildAgentBuilderAdapters() []agentbuilder.AdapterInfo {
 		}
 	}
 	return adapters
+}
+
+// convertClaudeAssignments converts a raw string map (from state.json) into typed
+// ClaudeModelAlias values. Unknown or empty alias strings are dropped. Returns nil
+// when the input is nil/empty or all entries are invalid.
+func convertClaudeAssignments(raw map[string]string) map[string]model.ClaudeModelAlias {
+	if len(raw) == 0 {
+		return nil
+	}
+	result := make(map[string]model.ClaudeModelAlias, len(raw))
+	for phase, alias := range raw {
+		a := model.ClaudeModelAlias(alias)
+		if a.Valid() {
+			result[phase] = a
+		}
+	}
+	if len(result) == 0 {
+		return nil
+	}
+	return result
 }
 
 // homeDir returns the current user's home directory path.
