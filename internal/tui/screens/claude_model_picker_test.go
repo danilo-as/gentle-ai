@@ -96,11 +96,11 @@ func TestNewClaudeModelPickerState_AllUnknownAliasesFallbackToBalancedCustom(t *
 	}
 	state := NewClaudeModelPickerState(saved)
 
-	// All unknown → all filled from balanced → still custom (mismatch due to extra unknown values
-	// being replaced). Since result equals balanced, preset detection returns balanced.
-	// After normalization all unknowns are replaced with balanced values → map equals balanced → preset = balanced.
-	// This is acceptable per spec: "all-unknown→balanced custom" means picker opens but filled with balanced values.
-	// The key assertion is that no unknown alias is retained.
+	// Detection runs against the RAW saved map (with unknown aliases) → preset is custom.
+	// Normalization then fills every phase from balanced defaults, so no unknown alias is retained.
+	if state.Preset != ClaudePresetCustom {
+		t.Fatalf("Preset = %q, want %q (detection on raw saved map with unknown aliases)", state.Preset, ClaudePresetCustom)
+	}
 	for _, phase := range claudePhases {
 		if !state.CustomAssignments[phase].Valid() {
 			t.Fatalf("CustomAssignments[%q] = %q is not a valid alias", phase, state.CustomAssignments[phase])

@@ -8,14 +8,15 @@ import (
 	"github.com/gentleman-programming/gentle-ai/internal/tui/styles"
 )
 
-// ClaudeModelPreset represents a named preset for Claude model assignments.
-type ClaudeModelPreset string
+// ClaudeModelPreset re-exports the canonical preset type from internal/model
+// so existing screens callers keep working without an import path change.
+type ClaudeModelPreset = model.ClaudeModelPreset
 
 const (
-	ClaudePresetBalanced    ClaudeModelPreset = "balanced"
-	ClaudePresetPerformance ClaudeModelPreset = "performance"
-	ClaudePresetEconomy     ClaudeModelPreset = "economy"
-	ClaudePresetCustom      ClaudeModelPreset = "custom"
+	ClaudePresetBalanced    = model.ClaudePresetBalanced
+	ClaudePresetPerformance = model.ClaudePresetPerformance
+	ClaudePresetEconomy     = model.ClaudePresetEconomy
+	ClaudePresetCustom      = model.ClaudePresetCustom
 )
 
 // claudePresetDescriptions describes each preset.
