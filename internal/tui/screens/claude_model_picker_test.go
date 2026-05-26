@@ -188,6 +188,45 @@ func stripANSI(s string) string {
 	return string(result)
 }
 
+// --- InitialCursor: cursor should land on the detected preset row, not on idx 0. ---
+
+func TestClaudeModelPickerState_InitialCursor_Balanced(t *testing.T) {
+	state := NewClaudeModelPickerState(model.ClaudeModelPresetBalanced())
+	if got := state.InitialCursor(); got != 0 {
+		t.Fatalf("InitialCursor() = %d, want 0 (balanced)", got)
+	}
+}
+
+func TestClaudeModelPickerState_InitialCursor_Performance(t *testing.T) {
+	state := NewClaudeModelPickerState(model.ClaudeModelPresetPerformance())
+	if got := state.InitialCursor(); got != 1 {
+		t.Fatalf("InitialCursor() = %d, want 1 (performance)", got)
+	}
+}
+
+func TestClaudeModelPickerState_InitialCursor_Economy(t *testing.T) {
+	state := NewClaudeModelPickerState(model.ClaudeModelPresetEconomy())
+	if got := state.InitialCursor(); got != 2 {
+		t.Fatalf("InitialCursor() = %d, want 2 (economy)", got)
+	}
+}
+
+func TestClaudeModelPickerState_InitialCursor_Custom(t *testing.T) {
+	saved := model.ClaudeModelPresetBalanced()
+	saved["sdd-apply"] = model.ClaudeModelOpus
+	state := NewClaudeModelPickerState(saved)
+	if got := state.InitialCursor(); got != 3 {
+		t.Fatalf("InitialCursor() = %d, want 3 (custom)", got)
+	}
+}
+
+func TestClaudeModelPickerState_InitialCursor_NilSavedFallsBackToBalanced(t *testing.T) {
+	state := NewClaudeModelPickerState(nil)
+	if got := state.InitialCursor(); got != 0 {
+		t.Fatalf("InitialCursor() = %d, want 0 (nil → balanced)", got)
+	}
+}
+
 func TestNewClaudeModelPickerState_InCustomModeAlwaysFalse(t *testing.T) {
 	cases := []map[string]model.ClaudeModelAlias{
 		nil,

@@ -109,6 +109,17 @@ func NewClaudeModelPickerState(saved map[string]model.ClaudeModelAlias) ClaudeMo
 	}
 }
 
+// InitialCursor returns the row index the cursor should land on when the picker
+// opens, so the focus arrow matches the radio asterisk for the detected preset.
+func (s ClaudeModelPickerState) InitialCursor() int {
+	for i, p := range claudePresetOrder {
+		if p == s.Preset {
+			return i
+		}
+	}
+	return 0
+}
+
 // normalizeCustomAssignments builds a complete phase→alias map from a saved custom map.
 // For each phase in claudePhases: use the saved alias if valid, else fall back to balanced.
 // Keys not in claudePhases are dropped.

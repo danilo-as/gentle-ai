@@ -2236,6 +2236,11 @@ func TestPreselectedAgents_CodexIsIncludedWhenPresent(t *testing.T) {
 // ScreenModelConfig → ClaudeModelPicker (ModelConfigMode) → selecting a preset
 // → ScreenSync with PendingSyncOverrides populated.
 func TestModelConfig_ClaudePickerTriggersSyncScreen(t *testing.T) {
+	// Isolate HOME so the dev machine's state.json doesn't seed a custom preset
+	// (which would shift InitialCursor away from 0/balanced and break step 2).
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", t.TempDir())
+
 	// Step 1: from ScreenModelConfig, cursor=0 → goes to ClaudeModelPicker with ModelConfigMode=true.
 	m := NewModel(system.DetectionResult{}, "dev")
 	m.Screen = ScreenModelConfig

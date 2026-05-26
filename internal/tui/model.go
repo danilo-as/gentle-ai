@@ -1448,6 +1448,7 @@ func (m Model) confirmSelection() (tea.Model, tea.Cmd) {
 			m.ModelConfigMode = true
 			m.ClaudeModelPicker = screens.NewClaudeModelPickerState(m.Selection.ClaudeModelAssignments)
 			m.setScreen(ScreenClaudeModelPicker)
+			m.Cursor = m.ClaudeModelPicker.InitialCursor()
 		case 1: // Configure OpenCode models
 			m.ModelConfigMode = true
 			cachePath := opencode.DefaultCachePath()
@@ -1517,6 +1518,7 @@ func (m Model) confirmSelection() (tea.Model, tea.Cmd) {
 			if m.shouldShowClaudeModelPickerScreen() {
 				m.ClaudeModelPicker = screens.NewClaudeModelPickerState(m.Selection.ClaudeModelAssignments)
 				m.setScreen(ScreenClaudeModelPicker)
+				m.Cursor = m.ClaudeModelPicker.InitialCursor()
 				return m, nil
 			}
 			if m.shouldShowKiroModelPickerScreen() {
@@ -1781,6 +1783,7 @@ func (m Model) confirmSelection() (tea.Model, tea.Cmd) {
 				if m.shouldShowClaudeModelPickerScreen() {
 					m.ClaudeModelPicker = screens.NewClaudeModelPickerState(m.Selection.ClaudeModelAssignments)
 					m.setScreen(ScreenClaudeModelPicker)
+					m.Cursor = m.ClaudeModelPicker.InitialCursor()
 					return m, nil
 				}
 				if m.shouldShowSDDModeScreen() {
