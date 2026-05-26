@@ -108,6 +108,86 @@ func TestNewClaudeModelPickerState_AllUnknownAliasesFallbackToBalancedCustom(t *
 	}
 }
 
+// --- T5: Current preset indicator render tests ---
+
+func TestRenderPresetList_ShowsCurrentLine_Performance(t *testing.T) {
+	state := NewClaudeModelPickerState(model.ClaudeModelPresetPerformance())
+	rendered := RenderClaudeModelPicker(state, 0)
+
+	if !contains(rendered, "Current: performance") {
+		t.Fatalf("expected 'Current: performance' in rendered output, got:\n%s", rendered)
+	}
+}
+
+func TestRenderPresetList_ShowsCurrentBalanced_OnNilSaved(t *testing.T) {
+	state := NewClaudeModelPickerState(nil)
+	rendered := RenderClaudeModelPicker(state, 0)
+
+	if !contains(rendered, "Current: balanced") {
+		t.Fatalf("expected 'Current: balanced' in rendered output, got:\n%s", rendered)
+	}
+}
+
+func TestRenderPresetList_IndicatorTracksDetectedPresetNotRadioFocus(t *testing.T) {
+	// Saved is economy; radio focus is on balanced (cursor=0).
+	state := NewClaudeModelPickerState(model.ClaudeModelPresetEconomy())
+	rendered := RenderClaudeModelPicker(state, 0)
+
+	if !contains(rendered, "Current: economy") {
+		t.Fatalf("expected 'Current: economy' in rendered output, got:\n%s", rendered)
+	}
+}
+
+func TestRenderCustomPhaseList_NoCurrentLine(t *testing.T) {
+	saved := map[string]model.ClaudeModelAlias{
+		"sdd-apply": model.ClaudeModelOpus,
+	}
+	state := NewClaudeModelPickerState(saved)
+	state.InCustomMode = true
+	rendered := RenderClaudeModelPicker(state, 0)
+
+	if contains(rendered, "Current:") {
+		t.Fatalf("expected no 'Current:' line in custom mode, got:\n%s", rendered)
+	}
+}
+
+// contains strips ANSI escape codes before searching.
+func contains(s, substr string) bool {
+	return containsRaw(stripANSI(s), substr)
+}
+
+func containsRaw(s, substr string) bool {
+	return len(s) >= len(substr) && (s == substr || len(s) > 0 && searchString(s, substr))
+}
+
+func searchString(s, substr string) bool {
+	for i := 0; i <= len(s)-len(substr); i++ {
+		if s[i:i+len(substr)] == substr {
+			return true
+		}
+	}
+	return false
+}
+
+// stripANSI removes ANSI escape sequences from s.
+func stripANSI(s string) string {
+	var result []byte
+	i := 0
+	for i < len(s) {
+		if s[i] == '\x1b' && i+1 < len(s) && s[i+1] == '[' {
+			i += 2
+			for i < len(s) && s[i] != 'm' {
+				i++
+			}
+			i++ // skip 'm'
+			continue
+		}
+		result = append(result, s[i])
+		i++
+	}
+	return string(result)
+}
+
 func TestNewClaudeModelPickerState_InCustomModeAlwaysFalse(t *testing.T) {
 	cases := []map[string]model.ClaudeModelAlias{
 		nil,

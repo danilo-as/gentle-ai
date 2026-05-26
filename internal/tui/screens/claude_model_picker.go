@@ -245,6 +245,8 @@ func renderPresetList(state ClaudeModelPickerState, cursor int) string {
 	b.WriteString("\n\n")
 	b.WriteString(styles.SubtextStyle.Render("Choose how Claude models are assigned to each SDD phase:"))
 	b.WriteString("\n\n")
+	b.WriteString(styles.SubtextStyle.Render(fmt.Sprintf("Current: %s", state.detectedPreset)))
+	b.WriteString("\n\n")
 
 	for idx, preset := range claudePresetOrder {
 		isSelected := preset == state.Preset
